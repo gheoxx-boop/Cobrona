@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jogo da Cobrinha - Copos de Leite</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            background: linear-gradient(135deg, #87CEEB, #98FB98);
+            font-family: 'Arial', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        h1 {
+            color: #2E8B57;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+            margin-bottom: 20px;
+        }
+
+        .game-container {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        canvas {
+            border: 3px solid #2E8B57;
+            border-radius: 10px;
+            background: #F0F8FF;
+        }
+
+        .score {
+            font-size: 24px;
+            color: #2E8B57;
+            margin: 20px 0;
+            text-align: center;
+            font-weight: bold;
+        }
+
+        .instructions {
+            background: #E8F5E8;
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 20px;
+            border-left: 5px solid #2E8B57;
+        }
+
+        .instructions h3 {
+            color: #2E8B57;
+            margin-top: 0;
+        }
+
+        .instructions ul {
+            margin: 10px 0;
+            padding-left: 20px;
+        }
+
+        .instructions li {
+            margin: 5px 0;
+            color: #555;
+        }
+
+        .game-over {
+            display: none;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(255, 255, 255, 0.95);
+            padding: 30px;
+            border-radius: 15px;
+            text-align: center;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            z-index: 1000;
+        }
+
+        .game-over h2 {
+            color: #D32F2F;
+            margin-bottom: 20px;
+        }
+
+        .restart-btn {
+            background: #2E8B57;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 25px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        .restart-btn:hover {
+            background: #1B5E20;
+        }
+
+        .notification {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: linear-gradient(45deg, #FFD700, #FFA500);
+            color: #8B4513;
+            padding: 20px 40px;
+            border-radius: 25px;
+            font-size: 24px;
+            font-weight: bold;
+            text-align: center;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+            z-index: 2000;
+            opacity: 0;
+            transition: opacity 0.3s ease-in-out;
+            border: 3px solid #8B4513;
+            text-shadow: 2px 2px 4px rgba(255,255,255,0.5);
+        }
+
+        .notification.show {
+            opacity: 1;
+        }
+    </style>
+</head>
+<body>
+    <h1>🐍 Jogo da Cobrinha - Copos de Leite 🥛</h1>
+    
+    <div class="game-container">
+        <div class="score">Pontuação: <span id="score">0</span></div>
+        <canvas id="gameCanvas" width="600" height="400"></canvas>
+        
+                <div class="instructions">
+            <h3>🎮 Como Jogar:</h3>
+            <ul>
+                <li>Use as <strong>setas do teclado</strong> para controlar a cobra</li>
+                <li>Colete os <strong>copos de leite</strong> (🥛) para crescer <strong>10 segmentos</strong> e ganhar 10 pontos</li>
+                <li><strong>✨ Garantia:</strong> Sempre aparecem 2 copos de leite após coletar um!</li>
+                <li>Colete as <strong>moedas douradas</strong> (🪙) para ganhar 25 pontos extras</li>
+                <li>Não bata nas paredes ou no próprio corpo</li>
+                <li>Quanto mais itens coletar, maior será sua pontuação!</li>
+                <li><strong>💡 Dica:</strong> A cobra só começa a se mover quando você pressionar uma seta!</li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="game-over" id="gameOver">
+        <h2>Game Over! 😢</h2>
+        <p>Sua pontuação final: <span id="finalScore">0</span></p>
+        <button class="restart-btn" onclick="restartGame()">Jogar Novamente</button>
+    </div>
+
+    <div class="notification" id="notification">
+        🥛 LEITADA ADEQUIRIDA! 🥛
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreElement = document.getElementById('score');
+        const gameOverElement = document.getElementById('gameOver');
+        const finalScoreElement = document.getElementById('finalScore');
+        const notificationElement = document.getElementById('notification');
+
+        const gridSize = 20;
+        const tileCount = canvas.width / gridSize;
+
+        let snake = [
+            {x: 10, y: 10}
+        ];
+        let foods = []; // Array para múltiplos copos de leite
+        let coins = [];
+        let dx = 0;
+        let dy = 0;
+        let score = 0;
+        let gameRunning = true;
+        let gameStarted = false; // Para controlar quando o jogo realmente começou
+
+        // Emojis para o jogo
+        const snakeEmoji = '🐍';
+        const foodEmoji = '🥛';
+        const coinEmoji = '🪙';
+        const headEmojis = {
+            up: '🐍',
+            down: '🐍',
+            left: '🐍',
+            right: '🐍'
+        };
+
+        function drawEmoji(emoji, x, y) {
+            ctx.font = `${gridSize}px Arial`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(emoji, x * gridSize + gridSize/2, y * gridSize + gridSize/2);
+        }
+
+        function generateFood() {
+            // Gerar 2 copos de leite
+            for (let i = 0; i < 2; i++) {
+                let food;
+                do {
+                    food = {
+                        x: Math.floor(Math.random() * tileCount),
+                        y: Math.floor(Math.random() * tileCount)
+                    };
+                } while (
+                    // Verificar se não está na cobra
+                    snake.some(segment => segment.x === food.x && segment.y === food.y) ||
+                    // Verificar se não está em outro copo de leite
+                    foods.some(existingFood => existingFood.x === food.x && existingFood.y === food.y)
+                );
+                
+                foods.push(food);
+            }
+        }
+
+        function generateCoins() {
+            // Gerar 3-5 moedas aleatoriamente
+            const numCoins = Math.floor(Math.random() * 3) + 3;
+            coins = [];
+            
+            for (let i = 0; i < numCoins; i++) {
+                let coin;
+                do {
+                    coin = {
+                        x: Math.floor(Math.random() * tileCount),
+                        y: Math.floor(Math.random() * tileCount)
+                    };
+                } while (
+                    // Verificar se não está na cobra
+                    snake.some(segment => segment.x === coin.x && segment.y === coin.y) ||
+                    // Verificar se não está em nenhum copo de leite
+                    foods.some(food => food.x === coin.x && food.y === coin.y) ||
+                    // Verificar se não está em outra moeda
+                    coins.some(existingCoin => existingCoin.x === coin.x && existingCoin.y === coin.y)
+                );
+                
+                coins.push(coin);
+            }
+        }
+
+        function drawGame() {
+            // Limpar canvas
+            ctx.fillStyle = '#F0F8FF';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Desenhar grade (opcional)
+            ctx.strokeStyle = '#E0E0E0';
+            ctx.lineWidth = 0.5;
+            for (let i = 0; i < tileCount; i++) {
+                ctx.beginPath();
+                ctx.moveTo(i * gridSize, 0);
+                ctx.lineTo(i * gridSize, canvas.height);
+                ctx.stroke();
+                
+                ctx.beginPath();
+                ctx.moveTo(0, i * gridSize);
+                ctx.lineTo(canvas.width, i * gridSize);
+                ctx.stroke();
+            }
+
+            // Desenhar cobra
+            snake.forEach((segment, index) => {
+                if (index === 0) {
+                    // Cabeça da cobra
+                    drawEmoji(headEmojis.right, segment.x, segment.y);
+                } else {
+                    // Corpo da cobra
+                    drawEmoji(snakeEmoji, segment.x, segment.y);
+                }
+            });
+
+            // Desenhar copos de leite
+            foods.forEach(food => {
+                drawEmoji(foodEmoji, food.x, food.y);
+            });
+            
+            // Desenhar moedas
+            coins.forEach(coin => {
+                drawEmoji(coinEmoji, coin.x, coin.y);
+            });
+        }
+
+        function moveSnake() {
+            // Só mover se o jogo já começou (primeira seta pressionada)
+            if (!gameStarted) return;
+            
+            const head = {x: snake[0].x + dx, y: snake[0].y + dy};
+
+            // Verificar colisão com paredes
+            if (head.x < 0 || head.x >= tileCount || head.y < 0 || head.y >= tileCount) {
+                gameOver();
+                return;
+            }
+
+            // Verificar colisão com o próprio corpo (só se a cobra tiver mais de 1 segmento)
+            if (snake.length > 1) {
+                for (let segment of snake) {
+                    if (head.x === segment.x && head.y === segment.y) {
+                        gameOver();
+                        return;
+                    }
+                }
+            }
+
+            snake.unshift(head);
+
+            // Verificar se comeu algum copo de leite
+            let ateFood = false;
+            foods = foods.filter(food => {
+                if (head.x === food.x && head.y === food.y) {
+                    score += 10;
+                    scoreElement.textContent = score;
+                    
+                    // Fazer a cobra crescer 10 segmentos
+                    for (let i = 0; i < 10; i++) {
+                        snake.push({...snake[snake.length - 1]});
+                    }
+                    
+                    // Mostrar notificação "LEITADA ADEQUIRIDA"
+                    showNotification();
+                    
+                    ateFood = true;
+                    return false; // Remove o copo de leite coletado
+                }
+                return true; // Mantém o copo de leite não coletado
+            });
+            
+            // Se comeu um copo de leite, gerar mais 2
+            if (ateFood) {
+                generateFood();
+                generateCoins(); // Gerar novas moedas quando comer
+            } else {
+                snake.pop();
+            }
+            
+            // Verificar se coletou moedas
+            coins = coins.filter(coin => {
+                if (head.x === coin.x && head.y === coin.y) {
+                    score += 25; // Moedas valem mais pontos
+                    scoreElement.textContent = score;
+                    return false; // Remove a moeda coletada
+                }
+                return true; // Mantém a moeda não coletada
+            });
+        }
+
+        function gameOver() {
+            gameRunning = false;
+            finalScoreElement.textContent = score;
+            gameOverElement.style.display = 'block';
+        }
+
+        function showNotification() {
+            notificationElement.classList.add('show');
+            setTimeout(() => {
+                notificationElement.classList.remove('show');
+            }, 1500); // Mostrar por 1.5 segundos
+        }
+
+        function restartGame() {
+            snake = [{x: 10, y: 10}];
+            dx = 0;
+            dy = 0;
+            score = 0;
+            scoreElement.textContent = score;
+            gameRunning = true;
+            gameStarted = false; // Resetar o estado do jogo
+            gameOverElement.style.display = 'none';
+            foods = []; // Limpar array de copos de leite
+            generateFood();
+            generateCoins();
+        }
+
+        function gameLoop() {
+            if (gameRunning) {
+                moveSnake();
+                drawGame();
+            }
+        }
+
+        // Controles do teclado
+        document.addEventListener('keydown', (event) => {
+            if (!gameRunning) return;
+
+            switch(event.key) {
+                case 'ArrowUp':
+                    if (dy !== 1) { // Não pode ir para baixo se estiver indo para cima
+                        dx = 0;
+                        dy = -1;
+                        gameStarted = true; // Marcar que o jogo começou
+                    }
+                    break;
+                case 'ArrowDown':
+                    if (dy !== -1) { // Não pode ir para cima se estiver indo para baixo
+                        dx = 0;
+                        dy = 1;
+                        gameStarted = true; // Marcar que o jogo começou
+                    }
+                    break;
+                case 'ArrowLeft':
+                    if (dx !== 1) { // Não pode ir para direita se estiver indo para esquerda
+                        dx = -1;
+                        dy = 0;
+                        gameStarted = true; // Marcar que o jogo começou
+                    }
+                    break;
+                case 'ArrowRight':
+                    if (dx !== -1) { // Não pode ir para esquerda se estiver indo para direita
+                        dx = 1;
+                        dy = 0;
+                        gameStarted = true; // Marcar que o jogo começou
+                    }
+                    break;
+            }
+        });
+
+        // Inicializar jogo
+        generateFood();
+        generateCoins();
+        setInterval(gameLoop, 150); // Velocidade do jogo (150ms entre cada movimento)
+    </script>
+</body>
+</html>
